@@ -114,7 +114,7 @@ export default function Expense() {
   const { data: projects = [] } = trpc.projects.list.useQuery({ memberOnly: true });
   const { data: myReports, refetch: refetchReports } = trpc.expense.list.useQuery({ mine: true, limit: 100 });
   const { data: myStats } = trpc.expense.myStats.useQuery({ year: statsYear });
-  const { data: detailReport } = trpc.expense.getById.useQuery(
+  const { data: detailReport, isLoading: detailLoading } = trpc.expense.getById.useQuery(
     { id: detailId! },
     { enabled: detailId !== null }
   );
@@ -796,6 +796,11 @@ export default function Expense() {
           <DialogHeader>
             <DialogTitle>报销单详情</DialogTitle>
           </DialogHeader>
+          {detailLoading && (
+            <div className="flex items-center justify-center py-12">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+            </div>
+          )}
           {detailReport && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 text-sm">
