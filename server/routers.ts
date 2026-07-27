@@ -7537,6 +7537,69 @@ const expenseRouter = router({
       return result;
     }),
 
+  /** Applicant: update a pending or rejected expense report and resubmit */
+  update: protectedProcedure
+    .input(z.object({
+      id: z.number(),
+      purpose: z.string().min(1).max(512),
+      periodStart: z.string().optional(),
+      periodEnd: z.string().optional(),
+      note: z.string().optional(),
+      payeeName: z.string().max(128).optional(),
+      items: z.array(z.object({
+        expenseDate: z.string(),
+        category: z.enum(["transport_local", "transport_travel", "office_supplies", "meals", "project_purchase", "other"]),
+        description: z.string().min(1).max(512),
+        amount: z.number().positive(),
+        projectId: z.number().int().positive(),
+        projectName: z.string().optional(),
+        invoices: z.array(z.object({
+          url: z.string(),
+          fileName: z.string(),
+          amount: z.number().nullable().optional(),
+        })).optional(),
+        invoiceUrl: z.string().optional(),
+        invoiceFileName: z.string().optional(),
+        didiTripReceiptsJson: z.string().optional(),
+        didiTripReceiptUrl: z.string().optional(),
+        didiTripReceiptFileName: z.string().optional(),
+        correctionAmount: z.number().positive().optional(),
+      })).min(1),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const result = await db.updateExpenseReport(input.id, ctx.user.id, {
+        purpose: input.purpose,
+        periodStart: input.periodStart ? new Date(input.periodStart) : null,
+        periodEnd: input.periodEnd ? new Date(input.periodEnd) : null,
+        note: input.note ?? null,
+        payeeName: input.payeeName ?? null,
+        items: input.items.map(item => ({
+          expenseDate: new Date(item.expenseDate),
+          category: item.category,
+          description: item.description,
+          amount: Math.round(item.amount * 100),
+          correctionAmount: item.correctionAmount != null ? Math.round(item.correctionAmount * 100) : null,
+          projectId: item.projectId,
+          projectName: item.projectName ?? null,
+          invoicesJson: item.invoices && item.invoices.length > 0
+            ? JSON.stringify(item.invoices)
+            : item.invoiceUrl
+              ? JSON.stringify([{ url: item.invoiceUrl, fileName: item.invoiceFileName ?? "invoice" }])
+              : null,
+          invoiceUrl: item.invoiceUrl ?? null,
+          invoiceFileName: item.invoiceFileName ?? null,
+          didiTripReceiptsJson: item.didiTripReceiptsJson ?? null,
+          didiTripReceiptUrl: item.didiTripReceiptUrl ?? null,
+          didiTripReceiptFileName: item.didiTripReceiptFileName ?? null,
+        })),
+      });
+      await notifyOwner({
+        title: "报销单已重新提交",
+        content: `${ctx.user.name ?? "成员"} 重新提交了报销申请：${input.purpose}，金额 ¥${(result.totalAmount / 100).toFixed(2)}`,
+      }).catch(() => {});
+      return result;
+    }),
+
   /** List expense reports (my own, or all for admin) */
   list: protectedProcedure
     .input(z.object({

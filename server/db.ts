@@ -3039,6 +3039,78 @@ export async function updateExpenseReportStatus(id: number, status: "approved" |
   });
 }
 
+export async function updateExpenseReport(id: number, userId: number, data: {
+  purpose: string;
+  periodStart?: Date | null;
+  periodEnd?: Date | null;
+  note?: string | null;
+  payeeName?: string | null;
+  items: Array<{
+    expenseDate: Date;
+    category: "transport_local" | "transport_travel" | "office_supplies" | "meals" | "project_purchase" | "other";
+    description: string;
+    amount: number; // 分
+    projectId: number;
+    projectName?: string | null;
+    invoiceUrl?: string | null;
+    invoiceFileName?: string | null;
+    invoicesJson?: string | null;
+    didiTripReceiptsJson?: string | null;
+    didiTripReceiptUrl?: string | null;
+    didiTripReceiptFileName?: string | null;
+    correctionAmount?: number | null;
+  }>;
+}) {
+  return withRetry(async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
+    // Verify ownership and editable status
+    const [report] = await db.select().from(expenseReports).where(eq(expenseReports.id, id)).limit(1);
+    if (!report) throw new Error("报销单不存在");
+    if (report.userId !== userId) throw new Error("无权编辑此报销单");
+    if (report.status !== "submitted" && report.status !== "rejected") {
+      throw new Error("只有待审批或已拒绝的报销单可以编辑");
+    }
+    const totalAmount = data.items.reduce((sum, item) => sum + (item.correctionAmount ?? item.amount), 0);
+    // Update report header; if rejected, reset to submitted
+    await db.update(expenseReports).set({
+      purpose: data.purpose,
+      periodStart: data.periodStart ?? null,
+      periodEnd: data.periodEnd ?? null,
+      note: data.note ?? null,
+      payeeName: data.payeeName ?? null,
+      totalAmount,
+      status: "submitted",
+      reviewedBy: null,
+      reviewedAt: null,
+      reviewNote: null,
+    }).where(eq(expenseReports.id, id));
+    // Replace all items
+    await db.delete(expenseItems).where(eq(expenseItems.reportId, id));
+    if (data.items.length > 0) {
+      await db.insert(expenseItems).values(
+        data.items.map(item => ({
+          reportId: id,
+          expenseDate: item.expenseDate,
+          category: item.category,
+          description: item.description,
+          amount: item.amount,
+          correctionAmount: item.correctionAmount ?? null,
+          projectId: item.projectId,
+          projectName: item.projectName ?? null,
+          invoiceUrl: item.invoiceUrl ?? null,
+          invoiceFileName: item.invoiceFileName ?? null,
+          invoicesJson: item.invoicesJson ?? null,
+          didiTripReceiptsJson: item.didiTripReceiptsJson ?? null,
+          didiTripReceiptUrl: item.didiTripReceiptUrl ?? null,
+          didiTripReceiptFileName: item.didiTripReceiptFileName ?? null,
+        }))
+      );
+    }
+    return { id, totalAmount };
+  });
+}
+
 export async function getProjectExpenseStats(opts?: { projectId?: number; year?: number }) {
   return withRetry(async () => {
     const db = await getDb();

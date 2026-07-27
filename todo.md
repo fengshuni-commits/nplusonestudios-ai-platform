@@ -2863,3 +2863,7 @@
 - [x] 供应商详情页（/construction/suppliers/:id）：完整信息+产品图片列表，支持编辑/新增产品
 - [x] 后端补充 suppliers.get 和 suppliers.categorySummary 接口
 - [x] App.tsx 注册三条新路由
+
+## 报销单编辑功能
+- [x] 后端 expense.update 接口（仅 submitted/rejected 可编辑，rejected 重提重置为 submitted）
+- [x] 前端报销单列表/详情页为 submitted/rejected 状态添加编辑和重新提交入口

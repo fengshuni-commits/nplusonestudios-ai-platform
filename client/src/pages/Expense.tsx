@@ -87,6 +87,9 @@ export default function Expense() {
   useAuth();
   const utils = trpc.useUtils();
 
+  // ── Edit mode state ──────────────────────────────────
+  const [editingReportId, setEditingReportId] = useState<number | null>(null);
+
   // ── Submit form state ──────────────────────────────────
   const [purpose, setPurpose] = useState("");
   const [payeeName, setPayeeName] = useState("");
@@ -118,6 +121,19 @@ export default function Expense() {
 
   // ── Mutations ──────────────────────────────────────────
   const uploadInvoice = trpc.expense.uploadInvoice.useMutation();
+  const updateReport = trpc.expense.update.useMutation({
+    onSuccess: () => {
+      toast.success("报销单已更新并重新提交，等待审批");
+      setPurpose(""); setPayeeName(""); setPeriodStart(""); setPeriodEnd(""); setNote("");
+      setItems([newItem()]);
+      setEditingReportId(null);
+      refetchReports();
+      utils.expense.list.invalidate();
+      utils.expense.myStats.invalidate();
+    },
+    onError: (e) => toast.error("更新失败：" + e.message),
+  });
+
   const submitReport = trpc.expense.submit.useMutation({
     onSuccess: () => {
       toast.success("报销申请已提交，等待审批");
@@ -235,6 +251,49 @@ export default function Expense() {
 
   const totalAmount = items.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
 
+  /** Load a report into the form for editing */
+  const loadReportForEdit = (report: any) => {
+    setEditingReportId(report.id);
+    setPurpose(report.purpose ?? "");
+    setPayeeName((report as any).payeeName ?? "");
+    setPeriodStart(report.periodStart ? new Date(report.periodStart).toISOString().slice(0, 10) : "");
+    setPeriodEnd(report.periodEnd ? new Date(report.periodEnd).toISOString().slice(0, 10) : "");
+    setNote(report.note ?? "");
+    const loadedItems: ExpenseItem[] = (report.items ?? []).map((item: any) => {
+      const invs: InvoiceFile[] = item.invoicesJson
+        ? (() => { try { return JSON.parse(item.invoicesJson); } catch { return []; } })()
+        : item.invoiceUrl
+          ? [{ url: item.invoiceUrl, fileName: item.invoiceFileName ?? "发票", amount: null }]
+          : [];
+      const didiReceipts: DidiReceiptFile[] = item.didiTripReceiptsJson
+        ? (() => { try { return JSON.parse(item.didiTripReceiptsJson); } catch { return []; } })()
+        : item.didiTripReceiptUrl
+          ? [{ url: item.didiTripReceiptUrl, fileName: item.didiTripReceiptFileName ?? "行程报销单" }]
+          : [];
+      return {
+        id: Math.random().toString(36).slice(2),
+        expenseDate: new Date(item.expenseDate).toISOString().slice(0, 10),
+        category: item.category ?? "",
+        description: item.description ?? "",
+        amount: (item.amount / 100).toFixed(2),
+        correctionAmount: item.correctionAmount ? (item.correctionAmount / 100).toFixed(2) : "",
+        projectId: String(item.projectId ?? ""),
+        invoices: invs,
+        didiReceipts,
+      } as ExpenseItem;
+    });
+    setItems(loadedItems.length > 0 ? loadedItems : [newItem()]);
+    setDetailId(null);
+    // Scroll to top of form
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const cancelEdit = () => {
+    setEditingReportId(null);
+    setPurpose(""); setPayeeName(""); setPeriodStart(""); setPeriodEnd(""); setNote("");
+    setItems([newItem()]);
+  };
+
   /** Step 1: validate and open confirm dialog */
   const handleSubmit = () => {
     if (!purpose.trim()) { toast.error("请填写报销用途"); return; }
@@ -260,12 +319,12 @@ export default function Expense() {
     setConfirmOpen(true);
   };
 
-  /** Step 2: actually submit after user confirms */
+  /** Step 2: actually submit (or update) after user confirms */
   const handleConfirmedSubmit = async () => {
     setConfirmOpen(false);
     setSubmitting(true);
     try {
-      await submitReport.mutateAsync({
+      const payload = {
         purpose,
         payeeName: payeeName.trim() || undefined,
         periodStart: periodStart || undefined,
@@ -285,7 +344,14 @@ export default function Expense() {
             didiTripReceiptsJson: item.didiReceipts.length > 0 ? JSON.stringify(item.didiReceipts) : undefined,
           };
         }),
-      });
+      };
+      if (editingReportId !== null) {
+        await updateReport.mutateAsync({ id: editingReportId, ...payload });
+      } else {
+        await submitReport.mutateAsync({
+        ...payload
+        });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -309,9 +375,22 @@ export default function Expense() {
     <div className="flex gap-6 px-6 py-6 h-full min-h-0">
       {/* ── LEFT: Submit Form ── */}
       <div className="w-[52%] flex-shrink-0 overflow-y-auto space-y-5 pr-1">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">费用报销</h1>
-          <p className="text-muted-foreground text-xs mt-0.5">提交报销申请，上传发票，关联项目</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">
+              {editingReportId !== null ? "编辑报销单" : "费用报销"}
+            </h1>
+            <p className="text-muted-foreground text-xs mt-0.5">
+              {editingReportId !== null
+                ? "修改内容后点击「重新提交」，将重新进入待审批状态"
+                : "提交报销申请，上传发票，关联项目"}
+            </p>
+          </div>
+          {editingReportId !== null && (
+            <Button variant="outline" size="sm" onClick={cancelEdit} className="text-xs h-7">
+              取消编辑
+            </Button>
+          )}
         </div>
 
         {/* Basic info */}
@@ -576,7 +655,9 @@ export default function Expense() {
 
         <div className="flex justify-end pb-4">
           <Button onClick={handleSubmit} disabled={submitting}>
-            {submitting ? "提交中…" : "提交报销申请"}
+            {submitting
+              ? (editingReportId !== null ? "提交中…" : "提交中…")
+              : (editingReportId !== null ? "重新提交" : "提交报销申请")}
           </Button>
         </div>
       </div>
@@ -597,6 +678,7 @@ export default function Expense() {
             )}
             {myReports?.reports?.map(report => {
               const statusInfo = STATUS_LABELS[report.status] ?? STATUS_LABELS.submitted;
+              const canEdit = report.status === "submitted" || report.status === "rejected";
               return (
                 <div
                   key={report.id}
@@ -612,6 +694,20 @@ export default function Expense() {
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <span className="font-semibold text-xs">¥{(report.totalAmount / 100).toFixed(2)}</span>
                     <Badge variant={statusInfo.variant} className="text-xs px-1.5 py-0">{statusInfo.label}</Badge>
+                    {canEdit && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-2 text-xs"
+                        onClick={async e => {
+                          e.stopPropagation();
+                          // Need full items, so open detail first then edit
+                          setDetailId(report.id);
+                        }}
+                      >
+                        编辑
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
@@ -784,6 +880,14 @@ export default function Expense() {
             </div>
           )}
           <DialogFooter>
+            {detailReport && (detailReport.status === "submitted" || detailReport.status === "rejected") && (
+              <Button
+                variant="default"
+                onClick={() => loadReportForEdit(detailReport)}
+              >
+                {detailReport.status === "rejected" ? "重新编辑并提交" : "编辑报销单"}
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setDetailId(null)}>关闭</Button>
           </DialogFooter>
         </DialogContent>
@@ -793,7 +897,7 @@ export default function Expense() {
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>确认提交报销申请</DialogTitle>
+            <DialogTitle>{editingReportId !== null ? "确认重新提交报销单" : "确认提交报销申请"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -875,7 +979,7 @@ export default function Expense() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmOpen(false)}>返回修改</Button>
             <Button onClick={handleConfirmedSubmit} disabled={submitting}>
-              {submitting ? "提交中…" : "确认提交"}
+              {submitting ? "提交中…" : (editingReportId !== null ? "确认重新提交" : "确认提交")}
             </Button>
           </DialogFooter>
         </DialogContent>
