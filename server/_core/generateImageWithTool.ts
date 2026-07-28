@@ -278,7 +278,13 @@ export async function generateImageWithTool(
 
   // Auto-detect provider from apiEndpoint if not explicitly set
   // Also check tool name for deepbot/gpt-image-2
+  const config = (tool.configJson as Record<string, string> | null) || {};
   let provider = tool.provider?.toLowerCase() || "";
+  // Auto-detect gpt5 provider from model name (before endpoint-based detection)
+  const _rawModelName = config.modelName || config.imageModel || "";
+  if (!provider && _rawModelName.match(/gpt-5|gpt5/i)) {
+    provider = "gpt5";
+  }
   if (!provider) {
     const ep = tool.apiEndpoint || "";
     if (ep.includes("dashscope.aliyuncs.com")) {
@@ -293,7 +299,10 @@ export async function generateImageWithTool(
       provider = "unknown";
     }
   }
-  const config = (tool.configJson as Record<string, string> | null) || {};
+  // Also detect gpt5 from tool name if provider is still unknown
+  if ((provider === "unknown" || provider === "openai") && tool.name?.match(/gpt-5|gpt5/i)) {
+    provider = "gpt5";
+  }
   // For qwen/dashscope, use imageModel (wanx series) for image generation
   // For deepbot, always default to gpt-image-2 regardless of configJson
   const modelName = config.imageModel || config.modelName ||
@@ -682,7 +691,96 @@ export async function generateImageWithTool(
         throw new Error(`Failed to download 即梦 image (${imgResp.status})`);
       }
       imageBuffer = Buffer.from(await imgResp.arrayBuffer());
-    } else {
+    } else if (provider === "gpt5") {
+      // GPT-5 系列：通过 /chat/completions 接口进行对话式生图
+      // GPT-5.6 支持在对话中生成图片，返回 image_url 或 base64
+      const chatEndpoint = (tool.apiEndpoint || "https://api.openai.com/v1").replace(/\/$/, "");
+      const chatUrl = chatEndpoint.endsWith("/chat/completions")
+        ? chatEndpoint
+        : `${chatEndpoint}/chat/completions`;
+      const gpt5Model = config.modelName || modelName;
+
+      // Build messages — include reference images as image_url content parts
+      const userContent: any[] = [];
+
+      if (genOpts.originalImages && genOpts.originalImages.length > 0) {
+        for (const img of genOpts.originalImages) {
+          if (img.url) {
+            userContent.push({
+              type: "image_url",
+              image_url: { url: img.url, detail: "high" },
+            });
+          } else if (img.b64Json) {
+            const mime = img.mimeType || "image/png";
+            userContent.push({
+              type: "image_url",
+              image_url: { url: `data:${mime};base64,${img.b64Json}`, detail: "high" },
+            });
+          }
+        }
+      }
+
+      userContent.push({
+        type: "text",
+        text: genOpts.prompt +
+          "\n\nPlease generate an image based on the above description. " +
+          "Return the image as a base64-encoded data URL in your response, " +
+          "wrapped in a markdown image tag like: ![result](data:image/png;base64,...)",
+      });
+
+      const chatBody: Record<string, any> = {
+        model: gpt5Model,
+        messages: [
+          {
+            role: "system",
+            content: "You are an AI image generation assistant. When asked to generate an image, produce the image and return it as a base64-encoded data URL embedded in a markdown image tag.",
+          },
+          {
+            role: "user",
+            content: userContent,
+          },
+        ],
+        max_tokens: 4096,
+      };
+
+      const chatResp = await fetch(chatUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(chatBody),
+        signal: AbortSignal.timeout(180000), // 3 min timeout
+      });
+
+      if (!chatResp.ok) {
+        const detail = await chatResp.text().catch(() => "");
+        throw new Error(`GPT-5 Chat API 请求失败 (${chatResp.status}): ${detail.substring(0, 500)}`);
+      }
+
+      const chatResult = await chatResp.json();
+      const content: string = chatResult?.choices?.[0]?.message?.content || "";
+
+      // Try to extract base64 image from response
+      // Pattern 1: data URL in markdown image tag ![...](data:image/...;base64,...)
+      // Pattern 2: raw data URL data:image/...;base64,...
+      const dataUrlMatch = content.match(/data:image\/[^;]+;base64,([A-Za-z0-9+/=]+)/);
+      if (dataUrlMatch) {
+        imageBuffer = Buffer.from(dataUrlMatch[1], "base64");
+      } else {
+        // Pattern 3: check if response has image_url in content (some providers)
+        const urlMatch = content.match(/https?:\/\/[^\s)"']+\.(?:png|jpg|jpeg|webp)/i);
+        if (urlMatch) {
+          const imgResp = await fetch(urlMatch[0], { signal: AbortSignal.timeout(60000) });
+          if (!imgResp.ok) throw new Error(`下载 GPT-5 生成图片失败 (${imgResp.status})`);
+          imageBuffer = Buffer.from(await imgResp.arrayBuffer());
+        } else {
+          throw new Error(
+            `GPT-5 未返回图片数据。模型可能不支持图像生成，或者返回格式不符合预期。返回内容预览: ${content.substring(0, 200)}`
+          );
+        }
+      }
+  } else {
       throw new Error(`AI 工具「${tool.name}」的 provider「${provider}」暂不支持，请联系管理员检查工具配置。`);
     }
 
