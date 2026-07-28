@@ -417,10 +417,42 @@ export async function invokeLLMWithUserTool(
               payload.response_format = normalizedResponseFormat;
             }
 
-            // Normalize endpoint: ensure it ends with /chat/completions
-            let endpoint = tool.apiEndpoint.trim();
-            if (!endpoint.endsWith("/chat/completions")) {
-              endpoint = `${endpoint.replace(/\/$/, "")}/chat/completions`;
+            // Determine endpoint and request format
+            const rawEndpoint = tool.apiEndpoint.trim().replace(/\/$/, "");
+            const isResponsesApi = rawEndpoint.endsWith("/responses");
+
+            let endpoint: string;
+            let fetchBody: string;
+
+            if (isResponsesApi) {
+              // OpenAI Responses API — must use stream:true, read SSE deltas
+              endpoint = rawEndpoint;
+              const inputItems: any[] = [];
+              for (const msg of messages) {
+                const normalized = normalizeMessage(msg) as any;
+                const role = normalized.role as string;
+                const content = normalized.content;
+                if (role === "system") {
+                  inputItems.push({ type: "message", role: "user", content: `[System]: ${typeof content === "string" ? content : JSON.stringify(content)}` });
+                } else {
+                  inputItems.push({ type: "message", role, content });
+                }
+              }
+              const responsesPayload: Record<string, unknown> = {
+                model: modelName,
+                stream: true,
+                input: inputItems,
+              };
+              if (normalizedResponseFormat) {
+                responsesPayload.text = { format: normalizedResponseFormat };
+              }
+              fetchBody = JSON.stringify(responsesPayload);
+            } else {
+              // Standard /chat/completions format
+              endpoint = rawEndpoint.endsWith("/chat/completions")
+                ? rawEndpoint
+                : `${rawEndpoint}/chat/completions`;
+              fetchBody = JSON.stringify(payload);
             }
 
             const response = await fetch(endpoint, {
@@ -429,12 +461,59 @@ export async function invokeLLMWithUserTool(
                 "content-type": "application/json",
                 authorization: `Bearer ${apiKey}`,
               },
-              body: JSON.stringify(payload),
+              body: fetchBody,
               signal: AbortSignal.timeout(300000), // 5 minutes for reasoning models
             });
 
             if (response.ok) {
               await _reportSuccess(tool.id, _llmPoolKeyId).catch(() => {});
+
+              if (isResponsesApi) {
+                // Responses API streams SSE — collect output_text deltas
+                const reader = response.body!.getReader();
+                const decoder = new TextDecoder();
+                let assistantText = "";
+                let responseId = "";
+                let buffer = "";
+                while (true) {
+                  const { done, value } = await reader.read();
+                  if (done) break;
+                  buffer += decoder.decode(value, { stream: true });
+                  const lines = buffer.split("\n");
+                  buffer = lines.pop() ?? "";
+                  for (const line of lines) {
+                    if (!line.startsWith("data: ")) continue;
+                    const data = line.slice(6).trim();
+                    if (data === "[DONE]") break;
+                    try {
+                      const evt = JSON.parse(data);
+                      if (!responseId && evt.response?.id) responseId = evt.response.id;
+                      if (evt.type === "response.output_text.delta") {
+                        assistantText += evt.delta ?? "";
+                      } else if (evt.type === "response.done" && evt.response?.output) {
+                        // Fallback: extract from final output array if deltas were missed
+                        if (!assistantText) {
+                          for (const block of (evt.response.output as any[])) {
+                            if (block.type === "message" && block.role === "assistant") {
+                              for (const inner of (block.content ?? [])) {
+                                if (inner.type === "output_text") assistantText += inner.text ?? "";
+                              }
+                            }
+                          }
+                        }
+                      }
+                    } catch { /* skip malformed SSE lines */ }
+                  }
+                }
+                // Return in chat/completions shape
+                return {
+                  choices: [{ message: { role: "assistant", content: assistantText }, finish_reason: "stop", index: 0 }],
+                  id: responseId,
+                  model: modelName,
+                  object: "chat.completion",
+                } as unknown as InvokeResult;
+              }
+
               return (await response.json()) as InvokeResult;
             }
             // Tool call failed
