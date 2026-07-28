@@ -88,9 +88,9 @@ const CAPABILITY_RULES: CapabilityRule[] = [
   },
   // ── 多模态大模型（文本 + 图像理解 + 文档生成 + 分析 + 媒体） ──
   {
-    // GPT-5 系列：最新旗舰多模态模型，全能力
+    // GPT-5 系列：最新旗舰多模态模型（对话模型，不支持图像生成端点）
     keywords: ["gpt-5", "gpt5"],
-    capabilities: ["rendering", "document", "analysis", "media", "layout_plan", "director"],
+    capabilities: ["document", "analysis", "media", "layout_plan", "director"],
   },
   {
     keywords: ["gpt-4o", "gpt4o", "o1", "o3", "o4"],
