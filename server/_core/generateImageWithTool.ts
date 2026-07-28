@@ -454,25 +454,36 @@ export async function generateImageWithTool(
           method: "POST",
           headers: { Authorization: `Bearer ${apiKey}` },
           body: formData,
-          signal: AbortSignal.timeout(120000),
+          signal: AbortSignal.timeout(300000), // 5 min — gpt-image-2 can be slow
         });
         if (!editResp.ok) {
           const detail = await editResp.text().catch(() => "");
           throw new Error(`OpenAI Images Edit API failed (${editResp.status}): ${detail.substring(0, 500)}`);
         }
         const editResult = await editResp.json();
-        const b64 = editResult?.data?.[0]?.b64_json;
-        if (!b64) throw new Error(`OpenAI Images Edit returned no image data: ${JSON.stringify(editResult).substring(0, 300)}`);
-        imageBuffer = Buffer.from(b64, "base64");
+        const editB64 = editResult?.data?.[0]?.b64_json;
+        const editUrl = editResult?.data?.[0]?.url;
+        if (editB64) {
+          imageBuffer = Buffer.from(editB64, "base64");
+        } else if (editUrl) {
+          const dlResp = await fetch(editUrl, { signal: AbortSignal.timeout(60000) });
+          if (!dlResp.ok) throw new Error(`Failed to download edited image (${dlResp.status})`);
+          imageBuffer = Buffer.from(await dlResp.arrayBuffer());
+        } else {
+          throw new Error(`OpenAI Images Edit returned no image data: ${JSON.stringify(editResult).substring(0, 300)}`);
+        }
       } else {
         // 文生图：使用 /images/generations 接口
         const body: Record<string, any> = {
           model: openaiModel,
           prompt: genOpts.prompt,
           n: 1,
-          response_format: "b64_json",
           size: genOpts.size || "1024x1024",
         };
+        // Only request b64_json for official OpenAI endpoint; codexzh returns URL
+        if (!openaiEndpoint.includes("codexzh.com")) {
+          body.response_format = "b64_json";
+        }
 
         const genResp = await fetch(openaiEndpoint, {
           method: "POST",
@@ -481,16 +492,24 @@ export async function generateImageWithTool(
             Authorization: `Bearer ${apiKey}`,
           },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(120000),
+          signal: AbortSignal.timeout(300000), // 5 min — gpt-image-2 can be slow
         });
         if (!genResp.ok) {
           const detail = await genResp.text().catch(() => "");
           throw new Error(`OpenAI Images API failed (${genResp.status}): ${detail.substring(0, 500)}`);
         }
         const genResult = await genResp.json();
-        const b64 = genResult?.data?.[0]?.b64_json;
-        if (!b64) throw new Error(`OpenAI Images API returned no image data: ${JSON.stringify(genResult).substring(0, 300)}`);
-        imageBuffer = Buffer.from(b64, "base64");
+        const genB64 = genResult?.data?.[0]?.b64_json;
+        const genUrl = genResult?.data?.[0]?.url;
+        if (genB64) {
+          imageBuffer = Buffer.from(genB64, "base64");
+        } else if (genUrl) {
+          const dlResp = await fetch(genUrl, { signal: AbortSignal.timeout(60000) });
+          if (!dlResp.ok) throw new Error(`Failed to download generated image (${dlResp.status})`);
+          imageBuffer = Buffer.from(await dlResp.arrayBuffer());
+        } else {
+          throw new Error(`OpenAI Images API returned no image data: ${JSON.stringify(genResult).substring(0, 300)}`);
+        }
       }
     } else if (provider === "deepbot") {
     // ── DeepBot gpt-image-2 API (Async Task Mode) ───────────────────────────

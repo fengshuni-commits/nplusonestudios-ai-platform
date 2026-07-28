@@ -444,7 +444,20 @@ export async function invokeLLMWithUserTool(
                 input: inputItems,
               };
               if (normalizedResponseFormat) {
-                responsesPayload.text = { format: normalizedResponseFormat };
+                // Responses API requires json_schema fields flattened to top level of text.format
+                // chat/completions: { type: "json_schema", json_schema: { name, strict, schema } }
+                // Responses API:   { type: "json_schema", name, strict, schema }
+                let textFormat: Record<string, unknown> = { ...normalizedResponseFormat as any };
+                if (textFormat.type === "json_schema" && textFormat.json_schema) {
+                  const js = textFormat.json_schema as any;
+                  textFormat = {
+                    type: "json_schema",
+                    name: js.name,
+                    strict: js.strict ?? true,
+                    schema: js.schema,
+                  };
+                }
+                responsesPayload.text = { format: textFormat };
               }
               fetchBody = JSON.stringify(responsesPayload);
             } else {
