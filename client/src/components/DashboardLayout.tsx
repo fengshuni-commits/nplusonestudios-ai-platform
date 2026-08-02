@@ -46,7 +46,11 @@ import {
   Library,
   Receipt,
   Pencil,
+  Sparkles,
+  ArrowRight,
+  ShieldCheck,
 } from "lucide-react";
+import { motion } from "framer-motion";
 import { useState, useRef, useCallback, useEffect, forwardRef } from "react";
 import { useSessionTracker } from "@/hooks/useSessionTracker";
 import { HelpGuide } from "./HelpGuide";
@@ -174,54 +178,7 @@ export default function DashboardLayout({
   }
 
   if (!user) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
-        <div className="flex flex-col items-center gap-8 p-8 max-w-md w-full">
-          <div className="flex flex-col items-center gap-2">
-            <img
-              src="/nplusone-logo.png"
-              alt="nplusone studios"
-              className="h-10 w-auto object-contain dark:invert"
-            />
-            <div className="text-xs tracking-[0.3em] text-muted-foreground uppercase">
-              AI 工作平台
-            </div>
-          </div>
-          <div className="flex flex-col items-center gap-4 w-full">
-            <p className="text-sm text-muted-foreground text-center">
-              请登录以访问工作平台
-            </p>
-            <Button
-              onClick={() => { window.location.href = "/auth"; }}
-              size="lg"
-              className="w-full"
-            >
-              邮箱登录 / 注册
-            </Button>
-            {/* Divider */}
-            <div className="relative w-full">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">或</span>
-              </div>
-            </div>
-            <Button
-              onClick={() => { window.location.href = getLoginUrl(); }}
-              size="sm"
-              variant="ghost"
-              className="w-full text-muted-foreground hover:text-foreground"
-            >
-              使用 Manus 账号登录
-            </Button>
-            <p className="text-xs text-muted-foreground text-center leading-relaxed px-2">
-              注册后需等待管理员审批，审批通过后方可使用平台功能
-            </p>
-          </div>
-        </div>
-      </div>
-    );
+    return <UnauthenticatedLanding />;
   }
 
   return <IconSidebarLayout>{children}</IconSidebarLayout>;
@@ -823,3 +780,205 @@ const HoverPopover = forwardRef<
     </div>
   );
 });
+
+/* ─── Unauthenticated Pre-Login Landing Page ─────────────────────────────── */
+
+function UnauthenticatedLanding() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let animationFrameId: number;
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    const handleResize = () => {
+      if (!canvas) return;
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    };
+    window.addEventListener("resize", handleResize);
+
+    const particleCount = Math.min(Math.floor(width / 14), 110);
+    const particles = Array.from({ length: particleCount }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.5) * 0.6,
+      vy: (Math.random() - 0.5) * 0.6,
+      size: Math.random() * 2.2 + 1,
+      color: Math.random() > 0.35 ? "rgba(150, 140, 130, " : "rgba(185, 75, 45, ",
+      alpha: Math.random() * 0.45 + 0.2,
+    }));
+
+    let mouseX = width / 2;
+    let mouseY = height / 2;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    };
+    window.addEventListener("mousemove", handleMouseMove);
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height);
+
+      // Faint architectural grid background
+      ctx.strokeStyle = "rgba(190, 180, 170, 0.16)";
+      ctx.lineWidth = 1;
+      const gridSize = 56;
+      for (let x = 0; x < width; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+      for (let y = 0; y < height; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+
+      // Update & render particles
+      particles.forEach((p, i) => {
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.x < 0 || p.x > width) p.vx *= -1;
+        if (p.y < 0 || p.y > height) p.vy *= -1;
+
+        ctx.fillStyle = `${p.color}${p.alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Connect nearby particles
+        for (let j = i + 1; j < particles.length; j++) {
+          const p2 = particles[j];
+          const dx = p.x - p2.x;
+          const dy = p.y - p2.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 150) {
+            ctx.strokeStyle = `rgba(150, 140, 130, ${0.16 * (1 - dist / 150)})`;
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+          }
+        }
+
+        // Connect to mouse cursor
+        const mdx = p.x - mouseX;
+        const mdy = p.y - mouseY;
+        const mdist = Math.sqrt(mdx * mdx + mdy * mdy);
+        if (mdist < 200) {
+          ctx.strokeStyle = `rgba(185, 75, 45, ${0.32 * (1 - mdist / 200)})`;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(mouseX, mouseY);
+          ctx.stroke();
+        }
+      });
+
+      animationFrameId = requestAnimationFrame(render);
+    };
+
+    render();
+
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("mousemove", handleMouseMove);
+      cancelAnimationFrame(animationFrameId);
+    };
+  }, []);
+
+  return (
+    <div className="relative min-h-screen w-full flex items-center justify-center bg-background text-foreground px-4 py-8 overflow-hidden select-none">
+      {/* Interactive Architectural Canvas */}
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 pointer-events-none z-0 opacity-80"
+      />
+
+      {/* Main Landing Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: "easeOut" }}
+        className="relative z-10 w-full max-w-lg mx-auto space-y-6"
+      >
+        {/* Brand Header */}
+        <div className="flex flex-col items-center text-center space-y-3">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.88, y: -8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: "easeOut" }}
+            className="flex items-center justify-center py-2"
+          >
+            <img
+              src="/nplusone-logo.png"
+              alt="nplusone studios"
+              className="h-12 sm:h-14 w-auto object-contain dark:invert drop-shadow-sm"
+            />
+          </motion.div>
+          <div className="overflow-hidden">
+            <motion.p 
+              initial={{ opacity: 0, y: 12, filter: "blur(6px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              transition={{ duration: 0.6, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+              className="text-xs sm:text-sm tracking-[0.25em] text-muted-foreground uppercase font-mono font-medium"
+            >
+              AI工作平台
+            </motion.p>
+          </div>
+        </div>
+
+        {/* Card Box */}
+        <div className="bg-card border border-border shadow-sm rounded-2xl p-6 sm:p-8 space-y-5">
+          {/* Action Buttons */}
+          <div className="space-y-3">
+            <Button
+              onClick={() => { window.location.href = "/auth"; }}
+              size="lg"
+              className="w-full h-11 rounded-xl text-sm font-semibold shadow-xs"
+            >
+              <span>邮箱登录 / 注册</span>
+              <ArrowRight className="h-4 w-4 ml-1.5" />
+            </Button>
+
+            {/* Divider */}
+            <div className="relative w-full my-2">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2.5 text-muted-foreground">或</span>
+              </div>
+            </div>
+
+            <Button
+              onClick={() => { window.location.href = getLoginUrl(); }}
+              variant="outline"
+              size="lg"
+              className="w-full h-11 rounded-xl text-xs font-medium gap-2 bg-transparent"
+            >
+              <Sparkles className="h-4 w-4 text-primary" />
+              使用 Manus 账号登录
+            </Button>
+          </div>
+
+          <p className="text-[11px] text-muted-foreground text-center leading-relaxed">
+            注册后需等待管理员审批，审批通过后方可访问工作平台功能
+          </p>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+

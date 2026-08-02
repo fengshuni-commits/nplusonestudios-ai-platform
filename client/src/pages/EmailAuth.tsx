@@ -229,16 +229,28 @@ export default function EmailAuth() {
       >
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center space-y-2">
-          <div className="px-4 py-2 rounded-xl bg-card border border-border shadow-xs">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.88, y: -6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: "easeOut" }}
+            className="flex items-center justify-center py-1.5"
+          >
             <img
               src="/nplusone-logo.png"
               alt="nplusone studios"
-              className="h-7 w-auto object-contain dark:invert"
+              className="h-11 sm:h-12 w-auto object-contain dark:invert drop-shadow-sm"
             />
+          </motion.div>
+          <div className="overflow-hidden">
+            <motion.p 
+              initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              transition={{ duration: 0.55, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+              className="text-xs tracking-[0.2em] text-muted-foreground uppercase font-mono font-medium"
+            >
+              AI工作平台
+            </motion.p>
           </div>
-          <p className="text-xs tracking-[0.25em] text-muted-foreground uppercase font-mono">
-            AI 工作平台
-          </p>
         </div>
 
         {/* Auth Card Container */}
