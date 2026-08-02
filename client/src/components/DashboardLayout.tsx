@@ -179,9 +179,9 @@ export default function DashboardLayout({
         <div className="flex flex-col items-center gap-8 p-8 max-w-md w-full">
           <div className="flex flex-col items-center gap-2">
             <img
-              src="https://files.manuscdn.com/user_upload_by_module/session_file/310519663304605552/kFYQxzqIMkgIjHrp.png"
-              alt="N+1 STUDIOS"
-              className="h-12 w-auto object-contain brightness-0 invert"
+              src="/nplusone-logo.png"
+              alt="nplusone studios"
+              className="h-10 w-auto object-contain dark:invert"
             />
             <div className="text-xs tracking-[0.3em] text-muted-foreground uppercase">
               AI 工作平台
@@ -352,9 +352,9 @@ function IconSidebarLayout({ children }: { children: React.ReactNode }) {
         {expanded ? (
           <div className="flex items-center justify-between px-3 pt-3 pb-2">
             <img
-              src="https://files.manuscdn.com/user_upload_by_module/session_file/310519663304605552/kFYQxzqIMkgIjHrp.png"
-              alt="N+1 STUDIOS"
-              className="h-[18px] w-auto object-contain opacity-90"
+              src="/nplusone-logo.png"
+              alt="nplusone studios"
+              className="h-4 w-auto object-contain dark:invert opacity-90"
             />
             <button
               onClick={toggleExpanded}

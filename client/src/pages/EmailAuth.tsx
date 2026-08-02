@@ -319,18 +319,15 @@ export default function EmailAuth() {
 
             {/* Platform Brand Header */}
             <div className="flex flex-col items-center text-center space-y-2">
-              <div className="relative flex items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-slate-800/80 to-slate-950/80 border border-slate-700/60 shadow-inner">
+              <div className="relative flex items-center justify-center px-4 py-2.5 rounded-2xl bg-gradient-to-b from-slate-800/80 to-slate-950/80 border border-slate-700/60 shadow-inner">
                 <img
-                  src="https://files.manuscdn.com/user_upload_by_module/session_file/310519663304605552/mUUIJFFYrlggMiFb.png"
-                  alt="N+1 STUDIOS"
-                  className="h-8 w-auto object-contain brightness-110 drop-shadow-[0_0_10px_rgba(56,189,248,0.5)]"
+                  src="/nplusone-logo.png"
+                  alt="nplusone studios"
+                  className="h-7 w-auto object-contain invert brightness-200 drop-shadow-[0_0_12px_rgba(56,189,248,0.6)]"
                 />
               </div>
               <div>
-                <h2 className="text-xl font-bold tracking-tight text-slate-100">
-                  N+1 STUDIOS
-                </h2>
-                <p className="text-xs font-mono tracking-[0.25em] text-cyan-400/90 uppercase mt-0.5">
+                <p className="text-[10px] font-mono tracking-[0.3em] text-cyan-400/90 uppercase">
                   AI WORKSPACE PLATFORM
                 </p>
               </div>
