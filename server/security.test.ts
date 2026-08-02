@@ -34,10 +34,17 @@ describe("API token generation", () => {
 });
 
 describe("OAuth redirect validation", () => {
-  it("accepts the origin that received the callback", () => {
-    const req = request("platform.example.com");
-    const state = stateFor("https://platform.example.com/api/oauth/callback");
-    expect(resolveOAuthFrontendOrigin(req, state)).toBe("https://platform.example.com");
+  it("accepts the origin with custom port that received the callback", () => {
+    const req = {
+      protocol: "http",
+      hostname: "localhost",
+      get(name: string) {
+        if (name.toLowerCase() === "host") return "localhost:3000";
+        return undefined;
+      },
+    } as Request;
+    const state = stateFor("http://localhost:3000/api/oauth/callback");
+    expect(resolveOAuthFrontendOrigin(req, state)).toBe("http://localhost:3000");
   });
 
   it("rejects an arbitrary origin supplied through state", () => {

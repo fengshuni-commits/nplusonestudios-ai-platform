@@ -26,11 +26,10 @@ function parseOriginFromState(state: string): string | null {
 }
 
 function getRequestOrigin(req: Request): string | null {
-  // Use req.hostname which respects the `trust proxy` setting, NOT the raw
-  // x-forwarded-host header. x-forwarded-host is not filtered by Express's
-  // trust proxy and can be spoofed by an attacker to inject an arbitrary
-  // origin into the allow-list.
-  const host = req.hostname;
+  // Use req.get("host") (which preserves port numbers like localhost:3000)
+  // falling back to req.hostname. Express's req.hostname strips port numbers,
+  // which broke OAuth redirects during local development or on custom ports.
+  const host = req.get("host") || req.hostname;
   if (!host) return null;
 
   try {
