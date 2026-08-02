@@ -227,7 +227,7 @@ export async function updateApiTokenLastUsed(token: string): Promise<void> {
   return withRetry(async () => {
     const db = await getDb();
     if (!db) return;
-    const tokenHash = await hashToken(token);
+    const tokenHash = hashToken(token);
     await db
       .update(apiTokens)
       .set({ lastUsedAt: new Date(), callCount: sql`${apiTokens.callCount} + 1` })

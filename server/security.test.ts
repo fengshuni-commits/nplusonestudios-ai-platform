@@ -52,4 +52,23 @@ describe("OAuth redirect validation", () => {
     const state = stateFor("https://app.example.com/api/oauth/callback");
     expect(resolveOAuthFrontendOrigin(req, state)).toBe("https://app.example.com");
   });
+
+  it("rejects spoofed x-forwarded-host that differs from req.hostname", () => {
+    // Simulate an attacker sending a forged X-Forwarded-Host header.
+    // After the fix, getRequestOrigin uses req.hostname (governed by trust
+    // proxy) not the raw header, so the attacker's domain is never added
+    // to the allowed set.
+    const req = {
+      protocol: "https",
+      hostname: "platform.example.com", // actual host (set by Express trust proxy)
+      get(name: string) {
+        const key = name.toLowerCase();
+        if (key === "x-forwarded-host") return "attacker.example";
+        if (key === "host") return "platform.example.com";
+        return undefined;
+      },
+    } as Request;
+    const state = stateFor("https://attacker.example/steal-token");
+    expect(resolveOAuthFrontendOrigin(req, state)).toBeNull();
+  });
 });

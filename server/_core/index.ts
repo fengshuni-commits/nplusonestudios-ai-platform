@@ -59,7 +59,9 @@ async function startServer() {
     message: "Too many login attempts. Please try again in 15 minutes.",
   });
   app.use("/api/trpc", (req, res, next) => {
-    if (/auth\.(emailLogin|emailRegister)/.test(req.url)) {
+    // Decode the URL so percent-encoded dots (%2E) cannot bypass the check.
+    const decoded = decodeURIComponent(req.url);
+    if (/auth\.(emailLogin|emailRegister)/.test(decoded)) {
       authRateLimiter(req, res, next);
       return;
     }

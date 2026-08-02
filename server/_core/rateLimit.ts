@@ -9,6 +9,19 @@ export function createRateLimiter(options: {
 }) {
   const attempts = new Map<string, Attempt>();
 
+  // Periodically evict expired entries so the Map does not grow unbounded.
+  // Running this on a timer keeps the hot-path (middleware) O(1) even during
+  // high-traffic attacks, unlike the previous approach which scanned the
+  // entire Map inline when it exceeded 10k entries.
+  const cleanupTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [key, value] of attempts) {
+      if (value.resetAt <= now) attempts.delete(key);
+    }
+  }, 60_000);
+  // Allow the Node process to exit even if the timer is still pending.
+  if (cleanupTimer.unref) cleanupTimer.unref();
+
   return (req: Request, res: Response, next: NextFunction) => {
     const now = Date.now();
     const key = req.ip || req.socket.remoteAddress || "unknown";
@@ -31,13 +44,6 @@ export function createRateLimiter(options: {
         error: options.message || "Too many requests. Please try again later.",
       });
       return;
-    }
-
-    // Prevent stale IP entries from accumulating indefinitely.
-    if (attempts.size > 10_000) {
-      attempts.forEach((value, attemptKey) => {
-        if (value.resetAt <= now) attempts.delete(attemptKey);
-      });
     }
 
     next();

@@ -26,8 +26,11 @@ function parseOriginFromState(state: string): string | null {
 }
 
 function getRequestOrigin(req: Request): string | null {
-  const forwardedHost = req.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const host = forwardedHost || req.get("host") || req.hostname;
+  // Use req.hostname which respects the `trust proxy` setting, NOT the raw
+  // x-forwarded-host header. x-forwarded-host is not filtered by Express's
+  // trust proxy and can be spoofed by an attacker to inject an arbitrary
+  // origin into the allow-list.
+  const host = req.hostname;
   if (!host) return null;
 
   try {
