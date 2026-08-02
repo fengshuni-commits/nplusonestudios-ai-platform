@@ -1,0 +1,15 @@
+export const integrationTests = [
+  "server/apiTokens.callCount.test.ts",
+  "server/building-codes.test.ts",
+  "server/email-auth.test.ts",
+  "server/expense.test.ts",
+  "server/freepik.test.ts",
+  "server/graphicLayout.test.ts",
+  "server/graphicLayout.timeout.test.ts",
+  "server/pexels.test.ts",
+  "server/platform.test.ts",
+  "server/projects.paused.test.ts",
+  "server/projects.test.ts",
+  "server/tavily.test.ts",
+  "server/xai-api.test.ts",
+];
