@@ -63,8 +63,9 @@ export async function generateOpenClawToken(
   const db = await getDb();
   if (!db) throw new Error("Database not connected");
 
-  // 生成随机 token
-  const token = `sk_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
+  // API tokens are credentials. Use a cryptographically secure random source;
+  // Math.random() and timestamps are predictable and must not be used here.
+  const token = createApiTokenValue();
   const tokenHash = hashToken(token);
   const tokenPreview = token.substring(0, 10);
   const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
@@ -80,6 +81,10 @@ export async function generateOpenClawToken(
   });
 
   return { token, tokenPreview };
+}
+
+export function createApiTokenValue(): string {
+  return `sk_${crypto.randomBytes(32).toString("base64url")}`;
 }
 
 export async function getApiTokensByUserId(userId: number): Promise<ApiToken[]> {

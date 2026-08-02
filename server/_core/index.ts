@@ -16,6 +16,7 @@ import { nanoid } from "nanoid";
 import { sdk } from "./sdk";
 import { getOpenApiSpec } from "../openApiSpec";
 import { registerStreamTranscribeWS } from "../streamTranscribe";
+import { createRateLimiter } from "./rateLimit";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -50,9 +51,27 @@ async function startServer() {
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "200mb" }));
   app.use(express.urlencoded({ limit: "200mb", extended: true }));
+  // Protect password endpoints from brute-force attempts. This is intentionally
+  // scoped to auth procedures so long-running AI APIs are unaffected.
+  const authRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    message: "Too many login attempts. Please try again in 15 minutes.",
+  });
+  app.use("/api/trpc", (req, res, next) => {
+    if (/auth\.(emailLogin|emailRegister)/.test(req.url)) {
+      authRateLimiter(req, res, next);
+      return;
+    }
+    next();
+  });
   // OAuth callback under /api/oauth/callback
   registerStorageProxy(app);
   registerOAuthRoutes(app);
+
+  app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok", uptimeSeconds: Math.floor(process.uptime()) });
+  });
 
   // ─── Multipart file upload endpoint (for large files like PDF/PPT) ───
   // IMPORTANT: Must be registered BEFORE the /api alias for openclawRouter
