@@ -1,6 +1,6 @@
 import "dotenv/config";
 import cron from "node-cron";
-import express from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import { createServer } from "http";
 import net from "net";
 import multer from "multer";
@@ -11,12 +11,31 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { openclawRouter } from "../openclawApi";
-import { storagePut } from "../storage";
+import { storagePut, storagePutFile } from "../storage";
 import { nanoid } from "nanoid";
 import { sdk } from "./sdk";
 import { getOpenApiSpec } from "../openApiSpec";
 import { registerStreamTranscribeWS } from "../streamTranscribe";
 import { createRateLimiter } from "./rateLimit";
+import {
+  createDiskUpload,
+  removeTemporaryUpload,
+  sanitizeUploadFilename,
+} from "./uploads";
+
+async function requireUploadAuthentication(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const user = await sdk.authenticateRequest(req);
+    if (!user) return res.status(401).json({ error: "Unauthorized" });
+    next();
+  } catch {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+}
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -77,72 +96,60 @@ async function startServer() {
 
   // ─── Multipart file upload endpoint (for large files like PDF/PPT) ───
   // IMPORTANT: Must be registered BEFORE the /api alias for openclawRouter
-  const upload = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 200 * 1024 * 1024 }, // 200MB
-  });
-  app.post("/api/upload/layout-pack", upload.single("file"), async (req: any, res: any) => {
-    try {
-      // Verify session via sdk
-      let user: any = null;
+  const upload = createDiskUpload(200 * 1024 * 1024);
+  app.post(
+    "/api/upload/layout-pack",
+    requireUploadAuthentication,
+    upload.single("file"),
+    async (req: any, res: any) => {
       try {
-        user = await sdk.authenticateRequest(req);
-      } catch {
-        return res.status(401).json({ error: "Unauthorized" });
+        if (!req.file) {
+          return res.status(400).json({ error: "No file provided" });
+        }
+        const { originalname, mimetype, path: filePath } = req.file;
+        const safeName = sanitizeUploadFilename(originalname);
+        const key = `layout-packs/${nanoid()}-${safeName}`;
+        const { url } = await storagePutFile(key, filePath, mimetype);
+        return res.json({ url, key, fileName: safeName, contentType: mimetype });
+      } catch (err: any) {
+        console.error("[Upload] Layout pack upload failed:", err);
+        return res.status(500).json({ error: err?.message || "Upload failed" });
+      } finally {
+        await removeTemporaryUpload(req.file?.path);
       }
-      if (!user) {
-        return res.status(401).json({ error: "Unauthorized" });
-      }
-      if (!req.file) {
-        return res.status(400).json({ error: "No file provided" });
-      }
-      const { originalname, mimetype, buffer } = req.file;
-      const key = `layout-packs/${nanoid()}-${originalname}`;
-      const { url } = await storagePut(key, buffer, mimetype);
-      return res.json({ url, key, fileName: originalname, contentType: mimetype });
-    } catch (err: any) {
-      console.error("[Upload] Layout pack upload failed:", err);
-      return res.status(500).json({ error: err?.message || "Upload failed" });
     }
-  });
+  );
 
   // ─── Meeting audio upload endpoint (multipart, up to 500MB) ───
-  const audioUpload = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 500 * 1024 * 1024 }, // 500MB
-  });
-  app.post("/api/upload/meeting-audio", audioUpload.single("file"), async (req: any, res: any) => {
-    try {
-      let user: any = null;
+  const audioUpload = createDiskUpload(500 * 1024 * 1024);
+  app.post(
+    "/api/upload/meeting-audio",
+    requireUploadAuthentication,
+    audioUpload.single("file"),
+    async (req: any, res: any) => {
       try {
-        user = await sdk.authenticateRequest(req);
-      } catch {
-        return res.status(401).json({ error: "Unauthorized" });
+        if (!req.file) return res.status(400).json({ error: "No file provided" });
+        const { originalname, mimetype, path: filePath } = req.file;
+        const safeName = sanitizeUploadFilename(originalname);
+        const key = `audio/${nanoid()}-${safeName}`;
+        const { url } = await storagePutFile(key, filePath, mimetype);
+        return res.json({ url, key, fileName: safeName, contentType: mimetype });
+      } catch (err: any) {
+        console.error("[Upload] Meeting audio upload failed:", err);
+        return res.status(500).json({ error: err?.message || "Upload failed" });
+      } finally {
+        await removeTemporaryUpload(req.file?.path);
       }
-      if (!user) return res.status(401).json({ error: "Unauthorized" });
-      if (!req.file) return res.status(400).json({ error: "No file provided" });
-      const { originalname, mimetype, buffer } = req.file;
-      const { storagePut } = await import("../storage");
-      const { nanoid } = await import("nanoid");
-      const key = `audio/${nanoid()}-${originalname}`;
-      const { url } = await storagePut(key, buffer, mimetype);
-      return res.json({ url, key, fileName: originalname, contentType: mimetype });
-    } catch (err: any) {
-      console.error("[Upload] Meeting audio upload failed:", err);
-      return res.status(500).json({ error: err?.message || "Upload failed" });
     }
-  });
+  );
 
   // ─── Case cover image upload endpoint ───
   const coverUpload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 20 * 1024 * 1024 }, // 20MB
   });
-  app.post("/api/upload/case-cover", coverUpload.single("file"), async (req: any, res: any) => {
+  app.post("/api/upload/case-cover", requireUploadAuthentication, coverUpload.single("file"), async (req: any, res: any) => {
     try {
-      let user: any = null;
-      try { user = await sdk.authenticateRequest(req); } catch { /* ignore */ }
-      if (!user) return res.status(401).json({ error: "Unauthorized" });
       if (!req.file) return res.status(400).json({ error: "No file provided" });
       const { originalname, mimetype, buffer } = req.file;
       const { storagePut } = await import("../storage");

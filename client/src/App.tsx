@@ -1,50 +1,62 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import NotFound from "@/pages/NotFound";
-import { Route, Switch, Redirect } from "wouter";
+import { lazy, Suspense } from "react";
+import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import DashboardLayout from "./components/DashboardLayout";
-import Projects from "./pages/Projects";
-import ProjectDetail from "./pages/ProjectDetail";
-import DesignPlanning from "./pages/DesignPlanning";
-import DesignTools from "./pages/DesignTools";
-import ConstructionDocs from "./pages/ConstructionDocs";
-import Procurement from "./pages/Procurement";
-import SupplierLibrary from "./pages/SupplierLibrary";
-import SupplierCategoryPage from "./pages/SupplierCategoryPage";
-import SupplierDetailPage from "./pages/SupplierDetailPage";
-import Assets from "./pages/Assets";
-import Standards from "./pages/Standards";
-import Integrations from "./pages/Integrations";
-import AdminTeam from "./pages/AdminTeam";
-import AiToolsManagement from "./pages/AiToolsManagement";
-import AiToolStats from "./pages/AiToolStats";
-import AdminSettings from "./pages/AdminSettings";
-import AdminCaseSources from "./pages/AdminCaseSources";
-import AdminFeedback from "./pages/AdminFeedback";
-import MeetingMinutes from "./pages/MeetingMinutes";
-import HistoryPage from "./pages/History";
-import MediaXiaohongshu from "./pages/MediaXiaohongshu";
-import MediaWechat from "./pages/MediaWechat";
-import MediaInstagram from "./pages/MediaInstagram";
-import PendingApproval from "./pages/PendingApproval";
-import EmailAuth from "./pages/EmailAuth";
-import Home from "./pages/Home";
-import DesignBrief from "./pages/DesignBrief";
-import Director from "./pages/Director";
-import PresentationPage from "./pages/Presentation";
-import ColorPlan from "./pages/ColorPlan";
-import DesignAnalysis from "./pages/DesignAnalysis";
-import MediaLayout from "./pages/MediaLayout";
-import MediaPortfolio from "./pages/MediaPortfolio";
-import VideoGeneration from "./pages/VideoGeneration";
-import OpenClawIntegration from "./pages/OpenClawIntegration";
-import ApiDocs from "./pages/ApiDocs";
-import CaseLibrary from "./pages/CaseLibrary";
-import Expense from "./pages/Expense";
-import AdminExpense from "./pages/AdminExpense";
-import AdminHistory from "./pages/AdminHistory";
+
+// Route-level code splitting keeps the many large feature pages out of the
+// initial bundle. Users download each page only when they navigate to it.
+const NotFound = lazy(() => import("./pages/NotFound"));
+const Projects = lazy(() => import("./pages/Projects"));
+const ProjectDetail = lazy(() => import("./pages/ProjectDetail"));
+const DesignPlanning = lazy(() => import("./pages/DesignPlanning"));
+const DesignTools = lazy(() => import("./pages/DesignTools"));
+const ConstructionDocs = lazy(() => import("./pages/ConstructionDocs"));
+const Procurement = lazy(() => import("./pages/Procurement"));
+const SupplierLibrary = lazy(() => import("./pages/SupplierLibrary"));
+const SupplierCategoryPage = lazy(() => import("./pages/SupplierCategoryPage"));
+const SupplierDetailPage = lazy(() => import("./pages/SupplierDetailPage"));
+const Assets = lazy(() => import("./pages/Assets"));
+const Standards = lazy(() => import("./pages/Standards"));
+const Integrations = lazy(() => import("./pages/Integrations"));
+const AdminTeam = lazy(() => import("./pages/AdminTeam"));
+const AiToolsManagement = lazy(() => import("./pages/AiToolsManagement"));
+const AiToolStats = lazy(() => import("./pages/AiToolStats"));
+const AdminSettings = lazy(() => import("./pages/AdminSettings"));
+const AdminCaseSources = lazy(() => import("./pages/AdminCaseSources"));
+const AdminFeedback = lazy(() => import("./pages/AdminFeedback"));
+const MeetingMinutes = lazy(() => import("./pages/MeetingMinutes"));
+const HistoryPage = lazy(() => import("./pages/History"));
+const MediaXiaohongshu = lazy(() => import("./pages/MediaXiaohongshu"));
+const MediaWechat = lazy(() => import("./pages/MediaWechat"));
+const MediaInstagram = lazy(() => import("./pages/MediaInstagram"));
+const PendingApproval = lazy(() => import("./pages/PendingApproval"));
+const EmailAuth = lazy(() => import("./pages/EmailAuth"));
+const Home = lazy(() => import("./pages/Home"));
+const DesignBrief = lazy(() => import("./pages/DesignBrief"));
+const Director = lazy(() => import("./pages/Director"));
+const PresentationPage = lazy(() => import("./pages/Presentation"));
+const ColorPlan = lazy(() => import("./pages/ColorPlan"));
+const DesignAnalysis = lazy(() => import("./pages/DesignAnalysis"));
+const MediaLayout = lazy(() => import("./pages/MediaLayout"));
+const MediaPortfolio = lazy(() => import("./pages/MediaPortfolio"));
+const VideoGeneration = lazy(() => import("./pages/VideoGeneration"));
+const OpenClawIntegration = lazy(() => import("./pages/OpenClawIntegration"));
+const ApiDocs = lazy(() => import("./pages/ApiDocs"));
+const CaseLibrary = lazy(() => import("./pages/CaseLibrary"));
+const Expense = lazy(() => import("./pages/Expense"));
+const AdminExpense = lazy(() => import("./pages/AdminExpense"));
+const AdminHistory = lazy(() => import("./pages/AdminHistory"));
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
+      页面加载中…
+    </div>
+  );
+}
 
 function Router() {
   return (
@@ -127,7 +139,9 @@ function App() {
       <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster />
-          <Router />
+          <Suspense fallback={<RouteFallback />}>
+            <Router />
+          </Suspense>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

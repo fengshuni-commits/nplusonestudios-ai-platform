@@ -15,9 +15,9 @@ export function createRateLimiter(options: {
   // entire Map inline when it exceeded 10k entries.
   const cleanupTimer = setInterval(() => {
     const now = Date.now();
-    for (const [key, value] of attempts) {
+    attempts.forEach((value, key) => {
       if (value.resetAt <= now) attempts.delete(key);
-    }
+    });
   }, 60_000);
   // Allow the Node process to exit even if the timer is still pending.
   if (cleanupTimer.unref) cleanupTimer.unref();
