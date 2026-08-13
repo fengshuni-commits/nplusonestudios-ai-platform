@@ -2867,3 +2867,4 @@
 ## 报销单编辑功能
 - [x] 后端 expense.update 接口（仅 submitted/rejected 可编辑，rejected 重提重置为 submitted）
 - [x] 前端报销单列表/详情页为 submitted/rejected 状态添加编辑和重新提交入口
+- [x] 修复 GitHub 同步后 client/src/pages/Home.tsx 第 543 行 TS1128 语法错误，并验证首页可正常加载

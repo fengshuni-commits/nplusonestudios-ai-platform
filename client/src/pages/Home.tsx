@@ -540,4 +540,3 @@ function taskStatusBadge(status: string): { label: string; className: string } {
   };
   return map[status] ?? { label: status, className: "" };
 }
-}
