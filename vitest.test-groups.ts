@@ -6,6 +6,8 @@ export const integrationTests = [
   "server/freepik.test.ts",
   "server/graphicLayout.test.ts",
   "server/graphicLayout.timeout.test.ts",
+  "server/history.test.ts",
+  "server/media.test.ts",
   "server/pexels.test.ts",
   "server/platform.test.ts",
   "server/projects.paused.test.ts",

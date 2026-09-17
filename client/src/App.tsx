@@ -5,9 +5,13 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import DashboardLayout from "./components/DashboardLayout";
+import EmailAuth from "./pages/EmailAuth";
+import Home from "./pages/Home";
 
 // Route-level code splitting keeps the many large feature pages out of the
-// initial bundle. Users download each page only when they navigate to it.
+// initial bundle. The two entry routes stay eager: they are the first screens
+// loaded by the workspace and must not depend on a stale preview URL fetching
+// a separate route chunk after a preview environment is refreshed.
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Projects = lazy(() => import("./pages/Projects"));
 const ProjectDetail = lazy(() => import("./pages/ProjectDetail"));
@@ -33,8 +37,6 @@ const MediaXiaohongshu = lazy(() => import("./pages/MediaXiaohongshu"));
 const MediaWechat = lazy(() => import("./pages/MediaWechat"));
 const MediaInstagram = lazy(() => import("./pages/MediaInstagram"));
 const PendingApproval = lazy(() => import("./pages/PendingApproval"));
-const EmailAuth = lazy(() => import("./pages/EmailAuth"));
-const Home = lazy(() => import("./pages/Home"));
 const DesignBrief = lazy(() => import("./pages/DesignBrief"));
 const Director = lazy(() => import("./pages/Director"));
 const PresentationPage = lazy(() => import("./pages/Presentation"));
