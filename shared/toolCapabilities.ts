@@ -101,6 +101,11 @@ const CAPABILITY_RULES: CapabilityRule[] = [
     capabilities: ["document", "analysis", "media", "layout_plan", "director"],
   },
   {
+    // Nano Banana 是图像模型，不能因 Gemini 名称而被标为结构化排版规划模型。
+    keywords: ["nano banana", "nano-banana", "nano_banana", "nanobanana"],
+    capabilities: ["rendering", "image"],
+  },
+  {
     keywords: ["gemini", "gemini-pro", "gemini-flash", "gemini-ultra", "gemini-2.0", "gemini-3", "imagen", "image-generation"],
     capabilities: ["rendering", "image", "document", "analysis", "media", "layout_plan", "director"],
   },

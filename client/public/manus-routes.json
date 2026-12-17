@@ -1,0 +1,124 @@
+{
+  "routes": [
+    {
+      "path": "/pending-approval"
+    },
+    {
+      "path": "/auth"
+    },
+    {
+      "path": "/api-docs"
+    },
+    {
+      "path": "/"
+    },
+    {
+      "path": "/director"
+    },
+    {
+      "path": "/design/planning"
+    },
+    {
+      "path": "/design/tools"
+    },
+    {
+      "path": "/design/video"
+    },
+    {
+      "path": "/design/color-plan"
+    },
+    {
+      "path": "/design/presentation"
+    },
+    {
+      "path": "/openclaw"
+    },
+    {
+      "path": "/construction/docs"
+    },
+    {
+      "path": "/construction/procurement"
+    },
+    {
+      "path": "/construction/suppliers"
+    },
+    {
+      "path": "/construction/suppliers/category/:category"
+    },
+    {
+      "path": "/construction/suppliers/:id"
+    },
+    {
+      "path": "/projects"
+    },
+    {
+      "path": "/projects/:id"
+    },
+    {
+      "path": "/meeting"
+    },
+    {
+      "path": "/design/brief"
+    },
+    {
+      "path": "/design/analysis"
+    },
+    {
+      "path": "/case-library"
+    },
+    {
+      "path": "/media/xiaohongshu"
+    },
+    {
+      "path": "/media/wechat"
+    },
+    {
+      "path": "/media/instagram"
+    },
+    {
+      "path": "/media/layout"
+    },
+    {
+      "path": "/media/portfolio"
+    },
+    {
+      "path": "/expense"
+    },
+    {
+      "path": "/history"
+    },
+    {
+      "path": "/standards"
+    },
+    {
+      "path": "/assets"
+    },
+    {
+      "path": "/integrations"
+    },
+    {
+      "path": "/admin/team"
+    },
+    {
+      "path": "/admin/ai-tools"
+    },
+    {
+      "path": "/admin/ai-stats"
+    },
+    {
+      "path": "/admin/case-sources"
+    },
+    {
+      "path": "/admin/settings"
+    },
+    {
+      "path": "/admin/feedback"
+    },
+    {
+      "path": "/admin/expense"
+    },
+    {
+      "path": "/admin/history"
+    }
+  ]
+}
