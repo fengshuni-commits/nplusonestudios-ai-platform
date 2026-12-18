@@ -16,6 +16,7 @@ import { storagePut } from "server/storage";
 import { generateImage, type GenerateImageOptions } from "./imageGeneration";
 import { generateImageWithJimeng, imageToImageWithJimeng, inpaintWithJimeng, upscaleWithJimeng, type VolcengineConfig } from "./volcengine";
 import { pickKey, pickKeyByIndex, reportSuccess, reportFailure } from "./keyPool";
+import { normalizeImageOrientation, prepareGeminiReferenceImage } from "./imageOrientation";
 // imageCache removed — every generation call must hit the model for unique results
 
 export type GenerateWithToolOptions = GenerateImageOptions & {
@@ -128,21 +129,7 @@ async function callGeminiImageApi(opts: {
   // This reduces upload size to Gemini significantly (e.g. 3MB → 200KB) without
   // affecting generation quality, since Gemini internally resizes anyway.
   const compressForGemini = async (buf: Buffer): Promise<{ data: string; mimeType: string }> => {
-    try {
-      const sharp = (await import("sharp")).default;
-      const meta = await sharp(buf).metadata();
-      const maxDim = 1024;
-      const w = meta.width || 0;
-      const h = meta.height || 0;
-      const needsResize = w > maxDim || h > maxDim;
-      const compressed = needsResize
-        ? await sharp(buf).resize(maxDim, maxDim, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer()
-        : await sharp(buf).jpeg({ quality: 85 }).toBuffer();
-      return { data: compressed.toString("base64"), mimeType: "image/jpeg" };
-    } catch {
-      // Fallback: return original as-is
-      return { data: buf.toString("base64"), mimeType: "image/jpeg" };
-    }
+    return prepareGeminiReferenceImage(buf);
   };
 
   // Add reference images with role labels before the main prompt
@@ -717,6 +704,10 @@ export async function generateImageWithTool(
     } else {
       throw new Error(`AI 工具「${tool.name}」的 provider「${provider}」暂不支持，请联系管理员检查工具配置。`);
     }
+
+    // APIs may return JPEG bytes (including EXIF) even for an image/png request.
+    // Bake orientation into pixels and encode a real PNG before storage/display.
+    imageBuffer = await normalizeImageOrientation(imageBuffer);
 
     // Upload to S3 and report key pool success in parallel
     const [{ url }] = await Promise.all([

@@ -3,6 +3,8 @@
  * Uses sharp for image manipulation.
  */
 
+import { normalizeImageOrientation } from "./_core/imageOrientation";
+
 /**
  * Composite a mask onto the original image to create an inpainting reference.
  * The mask (white = edit area, black = keep) is overlaid as a semi-transparent
@@ -22,7 +24,9 @@ export async function compositeMaskOnImage(
   // Fetch original image
   const imgResponse = await fetch(originalImageUrl);
   if (!imgResponse.ok) throw new Error("Failed to fetch original image for mask composite");
-  const imgBuffer = Buffer.from(await imgResponse.arrayBuffer());
+  const imgBuffer = await normalizeImageOrientation(
+    Buffer.from(await imgResponse.arrayBuffer())
+  );
 
   // Get original image metadata
   const originalMeta = await sharp(imgBuffer).metadata();
@@ -35,6 +39,8 @@ export async function compositeMaskOnImage(
   // Resize mask to match original image dimensions
   const resizedMask = await sharp(maskBuffer)
     .resize(width, height, { fit: "fill" })
+    .greyscale()
+    .removeAlpha()
     .raw()
     .toBuffer();
 
@@ -42,8 +48,8 @@ export async function compositeMaskOnImage(
   // RGBA: red channel with alpha based on mask brightness
   const overlayPixels = Buffer.alloc(width * height * 4);
   for (let i = 0; i < width * height; i++) {
-    // resizedMask is raw RGBA or grayscale; handle both
-    const maskVal = resizedMask[i * (resizedMask.length / (width * height) >= 4 ? 4 : 1)] || 0;
+    // Exactly one brightness byte per pixel after greyscale/removeAlpha.
+    const maskVal = resizedMask[i] || 0;
     const alpha = maskVal > 128 ? 100 : 0; // Semi-transparent red for edit areas
     overlayPixels[i * 4] = 255;     // R
     overlayPixels[i * 4 + 1] = 60;  // G
@@ -83,7 +89,9 @@ export async function cropToAspectRatio(
 
   const imgResponse = await fetch(imageUrl);
   if (!imgResponse.ok) throw new Error("Failed to fetch image for cropping");
-  const imgBuffer = Buffer.from(await imgResponse.arrayBuffer());
+  const imgBuffer = await normalizeImageOrientation(
+    Buffer.from(await imgResponse.arrayBuffer())
+  );
 
   const meta = await sharp(imgBuffer).metadata();
   const srcW = meta.width || 1024;

@@ -17,6 +17,7 @@
  */
 import { storagePut } from "server/storage";
 import { ENV } from "./env";
+import { normalizeImageOrientation } from "./imageOrientation";
 
 export type GenerateImageOptions = {
   prompt: string;
@@ -148,7 +149,7 @@ export async function generateImage(
     };
   };
   const base64Data = result.image.b64Json;
-  let buffer: Buffer = Buffer.from(base64Data, "base64");
+  let buffer: Buffer = await normalizeImageOrientation(Buffer.from(base64Data, "base64"));
 
   // Post-process: enforce target aspect ratio if the API ignored the size parameter
   if (options.size) {
@@ -159,7 +160,7 @@ export async function generateImage(
   const { url } = await storagePut(
     `generated/${Date.now()}.png`,
     buffer,
-    result.image.mimeType
+    "image/png"
   );
   return {
     url,
